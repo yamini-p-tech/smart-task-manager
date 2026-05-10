@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — TaskFlow{% endblock %}
+{% block head %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+{% endblock %}
+{% block content %}
+<div class="app-layout">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <span class="brand-icon">⚡</span>
+      <span>TaskFlow</span>
+    </div>
+    <nav class="sidebar-nav">
+      <a class="nav-item active" data-view="dashboard">
+        <span class="nav-icon">📊</span> Dashboard
+      </a>
+      <a class="nav-item" data-view="tasks">
+        <span class="nav-icon">📋</span> Tasks
+      </a>
+      <a class="nav-item" data-view="analytics">
+        <span class="nav-icon">📈</span> Analytics
+      </a>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="ws-status" id="wsStatus">
+        <span class="ws-dot"></span> Live
+      </div>
+      <a href="{{ url_for('auth.logout') }}" class="btn btn--ghost btn--sm">Logout</a>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="main-content">
+    <!-- Header -->
+    <header class="topbar">
+      <div>
+        <h2 id="pageTitle">Dashboard</h2>
+        <p class="topbar-sub">Welcome back! Here's what's happening.</p>
+      </div>
+      <button class="btn btn--primary" id="addTaskBtn">+ Add Task</button>
+    </header>
+
+    <!-- Notification bar -->
+    <div id="notifBar" class="notif-bar" style="display:none"></div>
+
+    <!-- VIEWS -->
+    <div id="view-dashboard" class="view active">
+      <div class="stats-grid">
+        <div class="stat-card stat-card--total">
+          <div class="stat-label">Total Tasks</div>
+          <div class="stat-value" id="statTotal">—</div>
+        </div>
+        <div class="stat-card stat-card--done">
+          <div class="stat-label">Completed</div>
+          <div class="stat-value" id="statDone">—</div>
+        </div>
+        <div class="stat-card stat-card--pending">
+          <div class="stat-label">Pending</div>
+          <div class="stat-value" id="statPending">—</div>
+        </div>
+        <div class="stat-card stat-card--progress">
+          <div class="stat-label">In Progress</div>
+          <div class="stat-value" id="statProgress">—</div>
+        </div>
+      </div>
+
+      <div class="dashboard-row">
+        <div class="card card--wide">
+          <h3 class="card-title">Completion Rate</h3>
+          <div class="completion-ring-wrap">
+            <svg class="completion-ring" viewBox="0 0 120 120">
+              <circle cx="60" cy="60" r="50" fill="none" stroke="var(--surface-2)" stroke-width="12"/>
+              <circle id="ringProgress" cx="60" cy="60" r="50" fill="none"
+                stroke="var(--accent)" stroke-width="12"
+                stroke-dasharray="314" stroke-dashoffset="314"
+                stroke-linecap="round" transform="rotate(-90 60 60)"
+                style="transition: stroke-dashoffset 1s ease"/>
+            </svg>
+            <div class="ring-label" id="ringLabel">0%</div>
+          </div>
+        </div>
+
+        <div class="card card--wide">
+          <h3 class="card-title">Priority Breakdown</h3>
+          <div class="priority-bars" id="priorityBars">
+            <div class="pbar-row">
+              <span class="pbar-label">High</span>
+              <div class="pbar"><div class="pbar-fill pbar-fill--high" id="pbarHigh" style="width:0%"></div></div>
+              <span class="pbar-count" id="pbarHighCount">0</span>
+            </div>
+            <div class="pbar-row">
+              <span class="pbar-label">Medium</span>
+              <div class="pbar"><div class="pbar-fill pbar-fill--medium" id="pbarMedium" style="width:0%"></div></div>
+              <span class="pbar-count" id="pbarMediumCount">0</span>
+            </div>
+            <div class="pbar-row">
+              <span class="pbar-label">Low</span>
+              <div class="pbar"><div class="pbar-fill pbar-fill--low" id="pbarLow" style="width:0%"></div></div>
+              <span class="pbar-count" id="pbarLowCount">0</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">Recent Tasks</h3>
+        <div id="recentTasksList" class="task-list-mini"></div>
+      </div>
+    </div>
+
+    <div id="view-tasks" class="view">
+      <div class="filters">
+        <select id="filterStatus" class="filter-select">
+          <option value="">All Status</option>
+          <option value="pending">Pending</option>
+          <option value="in_progress">In Progress</option>
+          <option value="completed">Completed</option>
+        </select>
+        <select id="filterPriority" class="filter-select">
+          <option value="">All Priority</option>
+          <option value="high">High</option>
+          <option value="medium">Medium</option>
+          <option value="low">Low</option>
+        </select>
+      </div>
+      <div id="tasksList" class="tasks-grid"></div>
+    </div>
+
+    <div id="view-analytics" class="view">
+      <div class="analytics-grid" id="analyticsGrid"></div>
+    </div>
+  </main>
+</div>
+
+<!-- Add/Edit Task Modal -->
+<div id="taskModal" class="modal" style="display:none">
+  <div class="modal-overlay" id="modalOverlay"></div>
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 id="modalTitle">New Task</h3>
+      <button class="modal-close" id="modalClose">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="taskId">
+      <div class="form-group">
+        <label>Title *</label>
+        <input type="text" id="taskTitle" placeholder="Task title" required>
+      </div>
+      <div class="form-group">
+        <label>Description</label>
+        <textarea id="taskDesc" rows="3" placeholder="Optional description..."></textarea>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Priority</label>
+          <select id="taskPriority">
+            <option value="low">Low</option>
+            <option value="medium" selected>Medium</option>
+            <option value="high">High</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Status</label>
+          <select id="taskStatus">
+            <option value="pending" selected>Pending</option>
+            <option value="in_progress">In Progress</option>
+            <option value="completed">Completed</option>
+          </select>
+        </div>
+      </div>
+      <div id="modalError" class="form-error" style="display:none"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn--ghost" id="modalCancelBtn">Cancel</button>
+      <button class="btn btn--primary" id="modalSaveBtn">Save Task</button>
+    </div>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% endblock %}

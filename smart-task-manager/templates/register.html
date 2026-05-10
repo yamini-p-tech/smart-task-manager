@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Register — TaskFlow{% endblock %}
+{% block content %}
+<div class="auth-page">
+  <div class="auth-card">
+    <div class="auth-brand">
+      <span class="brand-icon">⚡</span>
+      <h1>TaskFlow</h1>
+    </div>
+    <h2>Create account</h2>
+    <p class="auth-sub">Start organizing your work today</p>
+
+    <form id="registerForm" class="auth-form">
+      <div class="form-group">
+        <label>Username</label>
+        <input type="text" id="username" name="username" placeholder="yourname" required>
+      </div>
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="email" name="email" placeholder="you@example.com" required>
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="password" name="password" placeholder="••••••••" required>
+      </div>
+      <div id="registerError" class="form-error" style="display:none"></div>
+      <button type="submit" class="btn btn--primary btn--full">Create Account</button>
+    </form>
+
+    <p class="auth-switch">Already have an account? <a href="{{ url_for('auth.login') }}">Sign in</a></p>
+  </div>
+  <div class="auth-visual">
+    <div class="visual-content">
+      <div class="floating-card" style="--delay:0s">🚀 Get started in seconds</div>
+      <div class="floating-card" style="--delay:0.4s">📊 Real-time analytics</div>
+      <div class="floating-card" style="--delay:0.8s">🔔 Live notifications</div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.getElementById("registerForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const err = document.getElementById("registerError");
+  err.style.display = "none";
+  const res = await fetch("/auth/register", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      username: document.getElementById("username").value,
+      email: document.getElementById("email").value,
+      password: document.getElementById("password").value
+    })
+  });
+  const data = await res.json();
+  if (data.success) {
+    window.location.href = "/";
+  } else {
+    err.textContent = data.message;
+    err.style.display = "block";
+  }
+});
+</script>
+{% endblock %}
